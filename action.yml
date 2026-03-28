@@ -1,0 +1,57 @@
+name: "Setup plz"
+description: "Install and cache the plz task runner (https://plzplz.org)"
+branding:
+  icon: "terminal"
+  color: "blue"
+
+inputs:
+  version:
+    description: "Version to install (e.g. '0.0.17'). Defaults to latest release."
+    required: false
+    default: "latest"
+outputs:
+  version:
+    description: "The version of plz that was installed"
+    value: ${{ steps.resolve.outputs.version }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve version
+      id: resolve
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        if [ "$INPUT_VERSION" = "latest" ]; then
+          VERSION=$(curl -sf https://crates.io/api/v1/crates/plzplz | jq -r '.crate.newest_version')
+          if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
+            echo "::error::Failed to resolve latest plz version from crates.io"
+            exit 1
+          fi
+        else
+          VERSION="${INPUT_VERSION#v}"
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "Resolved plz version: $VERSION"
+
+    - name: Cache plz binary
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.plz/bin
+        key: plz-${{ steps.resolve.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install plz
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ steps.resolve.outputs.version }}
+      run: |
+        curl --proto '=https' --tlsv1.2 -LsSf \
+          "https://github.com/k88hudson/plzplz/releases/download/v${VERSION}/plzplz-installer.sh" \
+          | PLZPLZ_UNMANAGED_INSTALL="${HOME}/.plz/bin" sh
+
+    - name: Add plz to PATH
+      shell: bash
+      run: echo "${HOME}/.plz/bin" >> "$GITHUB_PATH"
