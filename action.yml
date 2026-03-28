@@ -24,7 +24,7 @@ runs:
         INPUT_VERSION: ${{ inputs.version }}
       run: |
         if [ "$INPUT_VERSION" = "latest" ]; then
-          VERSION=$(curl -sf https://crates.io/api/v1/crates/plzplz | jq -r '.crate.newest_version')
+          VERSION=$(curl -sf -H "User-Agent: setup-plz-action" https://crates.io/api/v1/crates/plzplz | jq -r '.crate.newest_version')
           if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
             echo "::error::Failed to resolve latest plz version from crates.io"
             exit 1
